@@ -312,7 +312,9 @@ public class LoginActivity extends AppCompatActivity {
                 }
 
                 MyPrefs.setString(PREF_USER_GOOGLE_ID, googleId);
-                SendLogin sendLogin = new SendLogin(LoginActivity.this, false, false);
+                // login-security (package 4): the id_token goes to the customer's WCF too, which verifies it and binds the GoogleId
+                // on the first Google sign-in. Only this call carries it; the sync re-logins keep sending the stored GoogleId.
+                SendLogin sendLogin = new SendLogin(LoginActivity.this, false, false).withGoogleIdToken(idToken);
                 String loginResult = sendLogin.execute(email, "").get();
                 getGeneralDataFromServer();
 

@@ -67,10 +67,19 @@ public class SendLogin extends AsyncTask<String, Void, String > {
 
     private int responseCode;
 
+    // login-security (package 4): the Google id_token of THIS sign-in only (LoginActivity.handleGoogleCredential).
+    // Sent once as "GoogleIdToken" so the customer's WCF can verify it and bind the GoogleId; never stored, never logged.
+    private String googleIdToken;
+
     public SendLogin(Context ctx, boolean ReSync, boolean downloadAllData) {
         this.ctx = ctx;
         this.reSync = ReSync;
         this.downloadAllData = downloadAllData;
+    }
+
+    public SendLogin withGoogleIdToken(String idToken) {
+        this.googleIdToken = idToken;
+        return this;
     }
 
     @Override
@@ -103,12 +112,17 @@ public class SendLogin extends AsyncTask<String, Void, String > {
                         "  \"username\": \"" + username + "\",\n" +
                         "  \"password\": \"" + password + "\",\n" +
                         "  \"GoogleId\": \"" + MyPrefs.getString(PREF_USER_GOOGLE_ID, "") + "\",\n" +
+                        (googleIdToken != null && !googleIdToken.isEmpty()
+                                ? "  \"GoogleIdToken\": " + JSONObject.quote(googleIdToken) + ",\n"
+                                : "") +
                         "  \"Encrypted\": \"" + encrypted + "\"\n" +
                         "}";
+        googleIdToken = null; // used once, not kept
 
 
         try {
             Bundle bundle = MyApi.post(apiUrl, postBody, false, ctx);
+            postBody = null; // it may hold the id_token
 
             responseCode = bundle.getInt(MY_API_RESPONSE_CODE);
             responseMessage = bundle.getString(MY_API_RESPONSE_MESSAGE);
