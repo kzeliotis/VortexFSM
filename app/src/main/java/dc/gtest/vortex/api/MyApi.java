@@ -326,6 +326,9 @@ class MyApi {
             String postBody_log = postBody;
             if (apiUrl.contains("GetUserAuthentication")) {
                 postBody_log = "Login failed attempt " + MyPrefs.getString(PREF_USER_NAME, "-");
+            } else if (apiUrl.contains("GetUserGoogleId")) {
+                // login-security (package 4): the body is the Google id_token; never in a log.
+                postBody_log = "Google sign-in attempt";
             }
             boolean willRetry = isRetryableException(e) && attempt < MAX_RETRIES;
             if (willRetry) {
