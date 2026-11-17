@@ -26,7 +26,10 @@ allprojects {
         google()
         mavenCentral()
         // #71207: MSAL Android needs com.microsoft.device.display:display-mask, published only on this feed
-        maven { url 'https://pkgs.dev.azure.com/MicrosoftDeviceSDK/DuoSDK-Public/_packaging/Duo-SDK-Feed/maven/v1' }
+        maven {
+            url 'https://pkgs.dev.azure.com/MicrosoftDeviceSDK/DuoSDK-Public/_packaging/Duo-SDK-Feed/maven/v1'
+            content { includeGroup 'com.microsoft.device.display' } // #71207 (audit NIT 2): only this group from this feed
+        }
     }
 }
 

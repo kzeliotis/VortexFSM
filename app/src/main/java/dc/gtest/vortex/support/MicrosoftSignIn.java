@@ -15,6 +15,7 @@ import com.microsoft.identity.client.PublicClientApplication;
 import com.microsoft.identity.client.SignInParameters;
 import com.microsoft.identity.client.exception.MsalClientException;
 import com.microsoft.identity.client.exception.MsalException;
+import com.microsoft.identity.client.exception.MsalServiceException;
 import com.microsoft.identity.client.exception.MsalUiRequiredException;
 import com.microsoft.identity.client.exception.MsalUserCancelException;
 
@@ -187,6 +188,10 @@ public final class MicrosoftSignIn {
         } catch (MsalUiRequiredException e) {
             Log.w(TAG, "silent sign-in needs the user: " + reason(e));
             return new SilentResult(SilentStatus.UI_REQUIRED, null);
+        } catch (MsalServiceException e) {
+            // audit NIT 3: a permanent refusal of the account / the app = the user must sign in again; network, timeout, 5xx = offline
+            Log.w(TAG, "silent sign-in failed: " + reason(e));
+            return new SilentResult(isPermanentServiceError(e.getErrorCode()) ? SilentStatus.UI_REQUIRED : SilentStatus.UNAVAILABLE, null);
         } catch (MsalClientException e) {
             Log.w(TAG, "silent sign-in failed: " + reason(e));
             return new SilentResult(MsalClientException.NO_CURRENT_ACCOUNT.equals(e.getErrorCode())
@@ -214,6 +219,14 @@ public final class MicrosoftSignIn {
                 Log.w(TAG, "sign-out failed: " + reason(e));
             }
         });
+    }
+
+    /** Error codes of the token endpoint that a retry will not change (audit NIT 3). */
+    static boolean isPermanentServiceError(String errorCode) {
+        return MsalUiRequiredException.INVALID_GRANT.equals(errorCode)
+                || "interaction_required".equals(errorCode)          // no MSAL public constant
+                || MsalServiceException.UNAUTHORIZED_CLIENT.equals(errorCode)
+                || "invalid_client".equals(errorCode);               // no MSAL public constant
     }
 
     private static String reason(Exception e) {

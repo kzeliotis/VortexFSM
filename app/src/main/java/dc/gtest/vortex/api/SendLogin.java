@@ -123,7 +123,10 @@ public class SendLogin extends AsyncTask<String, Void, String > {
                     return null;
                 }
                 if (silent.status != MicrosoftSignIn.SilentStatus.OK) {
-                    return null; // Microsoft wants the user again: like wrong credentials, back to the login screen
+                    // Microsoft wants the user again: like wrong credentials, back to the login screen (audit NIT 5: and the
+                    // method is forgotten, so the next start-up does not try Microsoft silently again)
+                    MyPrefs.setString(PREF_LOGIN_METHOD, "");
+                    return null;
                 }
                 microsoftIdToken = silent.idToken;
             }
