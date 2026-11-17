@@ -29,6 +29,7 @@ import dc.gtest.vortex.R;
 import dc.gtest.vortex.api.GetAESKey;
 import dc.gtest.vortex.api.GetAssignmentIndicators;
 import dc.gtest.vortex.api.GetCustomFields;
+import dc.gtest.vortex.api.GetIsMicrosoftSignInOffered;
 import dc.gtest.vortex.api.GetDefaultTechActions;
 import dc.gtest.vortex.api.GetProductTypes;
 import dc.gtest.vortex.api.GetAllAttributes;
@@ -44,6 +45,7 @@ import dc.gtest.vortex.api.GetAllProducts;
 import dc.gtest.vortex.api.GetServices;
 import dc.gtest.vortex.api.SendLogin;
 import dc.gtest.vortex.application.MyApplication;
+import dc.gtest.vortex.support.MicrosoftSignIn;
 import dc.gtest.vortex.support.MyDialogs;
 import dc.gtest.vortex.support.MyJsonParser;
 import dc.gtest.vortex.support.MyLocalization;
@@ -75,6 +77,7 @@ import static dc.gtest.vortex.support.MyLocalization.localized_fill_host_server;
 import static dc.gtest.vortex.support.MyLocalization.localized_login_failed;
 import static dc.gtest.vortex.support.MyLocalization.localized_no_internet_connection;
 import static dc.gtest.vortex.support.MyLocalization.localized_save;
+import static dc.gtest.vortex.support.MyLocalization.localized_sign_in_with_microsoft;
 import static dc.gtest.vortex.support.MyLocalization.localized_to_exit;
 import static dc.gtest.vortex.support.MyPrefs.PREF_AES_KEY;
 import static dc.gtest.vortex.support.MyPrefs.PREF_BASE_HOST_URL;
@@ -100,6 +103,9 @@ public class LoginActivity extends AppCompatActivity {
 
     private static final String WEB_CLIENT_ID = "825981557451-ct2ag905o8392tgas6t3b17d1ifpf3vf.apps.googleusercontent.com";
     private CredentialManager credentialManager;
+
+    // Εντολή #71207: visible only when the customer's WCF offers Microsoft sign-in
+    private AppCompatButton btnMicrosoftSignIn;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -236,6 +242,78 @@ public class LoginActivity extends AppCompatActivity {
             startGoogleSignIn();
         });
 
+        // Εντολή #71207: «Σύνδεση με Microsoft»
+        btnMicrosoftSignIn = findViewById(R.id.btnMicrosoftSignIn);
+        btnMicrosoftSignIn.setText(localized_sign_in_with_microsoft);
+        btnMicrosoftSignIn.setOnClickListener(v -> {
+            if (MyPrefs.getString(PREF_BASE_HOST_URL, "").isEmpty()) {
+                Toast toast = Toast.makeText(LoginActivity.this, localized_fill_host_server, Toast.LENGTH_SHORT);
+                toast.setGravity(TOP, 0, 0);
+                toast.show();
+                return;
+            }
+            if (!MyUtils.isNetworkAvailable()) {
+                Toast.makeText(MyApplication.getContext(), localized_no_internet_connection, Toast.LENGTH_LONG).show();
+                return;
+            }
+            startMicrosoftSignIn();
+        });
+        if (!isFinishing()) {
+            refreshMicrosoftSignInButton();
+        }
+
+    }
+
+    /** Εντολή #71207: asks the customer's WCF (IsMicrosoftSignInOffered); hidden until it answers true, and on any error. */
+    private void refreshMicrosoftSignInButton() {
+        btnMicrosoftSignIn.setVisibility(View.GONE);
+        if (MyPrefs.getString(PREF_BASE_HOST_URL, "").isEmpty() || !MyUtils.isNetworkAvailable()) {
+            return;
+        }
+        new GetIsMicrosoftSignInOffered(offered -> {
+            if (!isFinishing()) {
+                btnMicrosoftSignIn.setVisibility(offered ? View.VISIBLE : View.GONE);
+            }
+        }).execute();
+    }
+
+    /**
+     * Εντολή #71207: the Microsoft window (MSAL), then GetUserAuthentication with the id_token of this sign-in only. The user name
+     * field, when it holds an e-mail, is only a hint for the Microsoft window; the WCF decides the user from the token.
+     */
+    private void startMicrosoftSignIn() {
+        btnMicrosoftSignIn.setEnabled(false);
+        MicrosoftSignIn.signInInteractive(this, etLoginUserLoginEmail.getText().toString(), new MicrosoftSignIn.SignInCallback() {
+            @Override
+            public void onIdToken(String idToken) {
+                btnMicrosoftSignIn.setEnabled(true);
+                if (isFinishing()) {
+                    return;
+                }
+                MyPrefs.setString(PREF_USER_GOOGLE_ID, "");
+                MyPrefs.setStringWithFileName(PREF_PASSWORD, "1", "");
+                try {
+                    SendLogin sendLogin = new SendLogin(LoginActivity.this, false, false).withMicrosoftIdToken(idToken);
+                    sendLogin.execute("", "").get();
+                    getGeneralDataFromServer();
+                } catch (Exception ex) {
+                    Log.w("MicrosoftSignIn", "login call: " + ex.getClass().getSimpleName());
+                }
+            }
+
+            @Override
+            public void onCancel() {
+                btnMicrosoftSignIn.setEnabled(true); // the user closed the Microsoft window: no message
+            }
+
+            @Override
+            public void onError(String reason) {
+                btnMicrosoftSignIn.setEnabled(true);
+                if (!isFinishing()) {
+                    MyDialogs.showOK(LoginActivity.this, MyLocalization.localizedMicrosoftMessage(LoginActivity.this, ""));
+                }
+            }
+        });
     }
 
 
@@ -354,18 +432,21 @@ public class LoginActivity extends AppCompatActivity {
                 MyPrefs.setString(PREF_KEY_SELECTED_LANGUAGE, CONST_EN);
                 languageMenu.setIcon(R.drawable.gb);
                 MyLocalization.setupLanguage(this);
+                btnMicrosoftSignIn.setText(localized_sign_in_with_microsoft);
                 return true;
 
             case R.id.action_lang_gr:
                 MyPrefs.setString(PREF_KEY_SELECTED_LANGUAGE, CONST_GR);
                 languageMenu.setIcon(R.drawable.gr);
                 MyLocalization.setupLanguage(this);
+                btnMicrosoftSignIn.setText(localized_sign_in_with_microsoft);
                 return true;
 
             case R.id.action_lang_ar:
                 MyPrefs.setString(PREF_KEY_SELECTED_LANGUAGE, CONST_AR);
                 languageMenu.setIcon(R.drawable.ar);
                 MyLocalization.setupLanguage(this);
+                btnMicrosoftSignIn.setText(localized_sign_in_with_microsoft);
                 return true;
 
             case R.id.item_host_server:
@@ -385,6 +466,7 @@ public class LoginActivity extends AppCompatActivity {
                             if (!etHostServerUrl.getText().toString().isEmpty()) {
                                 MyPrefs.setString(PREF_FIRST_HOST_URL, etHostServerUrl.getText().toString().trim());
                                 MyPrefs.setString(PREF_BASE_HOST_URL, etHostServerUrl.getText().toString().trim());
+                                refreshMicrosoftSignInButton(); // Εντολή #71207: the new host decides
                             } else {
                                 Toast toast = Toast.makeText(LoginActivity.this, localized_fill_host_server, Toast.LENGTH_SHORT);
                                 toast.setGravity(Gravity.TOP, 0, 0);

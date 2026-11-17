@@ -84,6 +84,7 @@ import static dc.gtest.vortex.support.MyLocalization.localized_show_map;
 import static dc.gtest.vortex.support.MyLocalization.localized_synchronize;
 import static dc.gtest.vortex.support.MyPrefs.PREF_DEVICE_ID;
 import static dc.gtest.vortex.support.MyPrefs.PREF_KEY_IS_LOGGED_IN;
+import static dc.gtest.vortex.support.MyPrefs.PREF_LOGIN_METHOD;
 import static dc.gtest.vortex.support.MyPrefs.PREF_KEY_SELECTED_LANGUAGE;
 import static dc.gtest.vortex.support.MyPrefs.PREF_USER_NAME;
 
@@ -328,6 +329,11 @@ public class MySliderMenu {
 
                     case R.id.nav_logout:
                         MyPrefs.setBoolean(PREF_KEY_IS_LOGGED_IN, false);
+                        // Εντολή #71207: a Microsoft user is signed out of Microsoft too (for this app only); the next sign-in asks again
+                        if (MicrosoftSignIn.LOGIN_METHOD.equals(MyPrefs.getString(PREF_LOGIN_METHOD, ""))) {
+                            MicrosoftSignIn.signOutInBackground(ctx);
+                        }
+                        MyPrefs.setString(PREF_LOGIN_METHOD, "");
                         activity.finishAffinity();
 
                         intent = new Intent(ctx, LoginActivity.class);

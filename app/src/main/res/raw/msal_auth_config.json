@@ -1,0 +1,16 @@
+{
+  "client_id": "10746268-1bc0-495a-833e-4a0071601173",
+  "authorization_user_agent": "DEFAULT",
+  "redirect_uri": "msauth://dc.gtest.vortex/Xbsq9N8mXvtlDG8qu%2FRQ29H9L14%3D",
+  "account_mode": "SINGLE",
+  "broker_redirect_uri_registered": true,
+  "authorities": [
+    {
+      "type": "AAD",
+      "audience": {
+        "type": "AzureADMultipleOrgs"
+      },
+      "default": true
+    }
+  ]
+}

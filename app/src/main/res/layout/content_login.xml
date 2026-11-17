@@ -77,6 +77,23 @@
             android:paddingEnd="16dp"
             android:gravity="center"/>
 
+        <!-- #71207: shown only when the customer's WCF answers IsMicrosoftSignInOffered = true; text set from MyLocalization -->
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnMicrosoftSignIn"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="12dp"
+            android:text="@string/sign_in_with_microsoft"
+            android:textColor="#757575"
+            android:textSize="14sp"
+            android:background="@drawable/bg_google_button"
+            android:drawableStart="@drawable/ic_microsoft_logo"
+            android:drawablePadding="12dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:gravity="center"
+            android:visibility="gone"/>
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="0dp"

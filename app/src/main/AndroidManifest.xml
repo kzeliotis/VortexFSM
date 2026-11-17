@@ -56,6 +56,22 @@
             </intent-filter>
         </activity>
 
+        <!-- #71207: MSAL returns here from the browser (Custom Tab) after the Microsoft sign-in. The path is the signature hash of
+             the release keystore (debug signs with the same one); the redirect is registered in the "Vortex Suite" app. -->
+        <activity
+            android:name="com.microsoft.identity.client.BrowserTabActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="msauth"
+                    android:host="dc.gtest.vortex"
+                    android:path="/Xbsq9N8mXvtlDG8qu/RQ29H9L14=" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name="dc.gtest.vortex.activities.LoginActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"

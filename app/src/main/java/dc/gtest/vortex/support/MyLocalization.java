@@ -190,6 +190,7 @@ public class MyLocalization {
     public static String localized_select_product_from_project = "";
     public static String localized_calculate_cost = "";
     public static String localized_user_is_inactive = "";
+    public static String localized_sign_in_with_microsoft = "";
     public static String localized_successfully_return_to_base = "";
     public static String localized_resend_mandatory_steps_successful = "";
     public static String localized_ask_send_zone_measurements = "";
@@ -483,6 +484,7 @@ public class MyLocalization {
                 localized_select_product_from_project = ctx.getString(R.string.select_product_from_project_gr);
                 localized_calculate_cost = ctx.getString(R.string.calculate_cost_gr);
                 localized_user_is_inactive = ctx.getString(R.string.user_is_inactive_gr);
+                localized_sign_in_with_microsoft = ctx.getString(R.string.sign_in_with_microsoft_gr);
                 localized_successfully_return_to_base = ctx.getString(R.string.successfully_return_to_base_gr);
                 localized_resend_mandatory_steps_successful = ctx.getString(R.string.resend_mandatory_steps_successful_gr);
                 localized_ask_send_zone_measurements = ctx.getString(R.string.ask_send_zone_measurements_gr);
@@ -772,6 +774,7 @@ public class MyLocalization {
                 localized_select_product_from_project = ctx.getString(R.string.select_product_from_project_ar);
                 localized_calculate_cost = ctx.getString(R.string.calculate_cost_ar);
                 localized_user_is_inactive = ctx.getString(R.string.user_is_inactive_ar);
+                localized_sign_in_with_microsoft = ctx.getString(R.string.sign_in_with_microsoft_ar);
                 localized_successfully_return_to_base = ctx.getString(R.string.successfully_return_to_base_ar);
                 localized_resend_mandatory_steps_successful = ctx.getString(R.string.resend_mandatory_steps_successful_ar);
                 localized_ask_send_zone_measurements = ctx.getString(R.string.ask_send_zone_measurements_ar);
@@ -1063,6 +1066,7 @@ public class MyLocalization {
                 localized_select_product_from_project = ctx.getString(R.string.select_product_from_project);
                 localized_calculate_cost = ctx.getString(R.string.calculate_cost);
                 localized_user_is_inactive = ctx.getString(R.string.user_is_inactive);
+                localized_sign_in_with_microsoft = ctx.getString(R.string.sign_in_with_microsoft);
                 localized_successfully_return_to_base = ctx.getString(R.string.successfully_return_to_base);
                 localized_resend_mandatory_steps_successful = ctx.getString(R.string.resend_mandatory_steps_successful);
                 localized_ask_send_zone_measurements = ctx.getString(R.string.ask_send_zone_measurements);
@@ -1176,6 +1180,44 @@ public class MyLocalization {
                 break;
 
         }
+    }
+
+    /**
+     * #71207: the message of a refused Microsoft sign-in (the WCF's ErrorMessage, in English) in the selected language.
+     * A text the app does not know is shown as it came; no text = the general Microsoft failure.
+     */
+    public static String localizedMicrosoftMessage(Context ctx, String serverMessage) {
+        String m = serverMessage == null ? "" : serverMessage.trim();
+        int en, gr, ar;
+        switch (m) {
+            case "Microsoft sign-in is not available for this company.":
+                en = R.string.ms_not_available; gr = R.string.ms_not_available_gr; ar = R.string.ms_not_available_ar; break;
+            case "Microsoft sign-in could not be verified. Please try again.":
+                en = R.string.ms_invalid_token; gr = R.string.ms_invalid_token_gr; ar = R.string.ms_invalid_token_ar; break;
+            case "The Microsoft sign-in has expired. Please try again.":
+                en = R.string.ms_expired; gr = R.string.ms_expired_gr; ar = R.string.ms_expired_ar; break;
+            case "Microsoft could not be reached. Please try again later.":
+                en = R.string.ms_unreachable; gr = R.string.ms_unreachable_gr; ar = R.string.ms_unreachable_ar; break;
+            case "No user found for this Microsoft account.":
+                en = R.string.ms_no_user; gr = R.string.ms_no_user_gr; ar = R.string.ms_no_user_ar; break;
+            case "This user does not sign in with Microsoft.":
+                en = R.string.ms_not_microsoft_user; gr = R.string.ms_not_microsoft_user_gr; ar = R.string.ms_not_microsoft_user_ar; break;
+            case "More than one user matches this Microsoft account.":
+                en = R.string.ms_ambiguous; gr = R.string.ms_ambiguous_gr; ar = R.string.ms_ambiguous_ar; break;
+            case "The Microsoft account could not be linked to the user. Please contact your administrator.":
+                en = R.string.ms_bind_failed; gr = R.string.ms_bind_failed_gr; ar = R.string.ms_bind_failed_ar; break;
+            case "User is locked out":
+                en = R.string.ms_locked_out; gr = R.string.ms_locked_out_gr; ar = R.string.ms_locked_out_ar; break;
+            case "User is inactive":
+                en = R.string.user_is_inactive; gr = R.string.user_is_inactive_gr; ar = R.string.user_is_inactive_ar; break;
+            case "":
+            case "Microsoft sign-in failed.":
+                en = R.string.ms_failed; gr = R.string.ms_failed_gr; ar = R.string.ms_failed_ar; break;
+            default:
+                return m;
+        }
+        String language = MyPrefs.getString(PREF_KEY_SELECTED_LANGUAGE, CONST_EN);
+        return ctx.getString(language.equals(CONST_GR) ? gr : language.equals(CONST_AR) ? ar : en);
     }
 
     public static void saveNewLanguage(Context ctx, View view) {

@@ -222,6 +222,8 @@ public class MyPrefs {
     public static final String PREF_CURRENT_LNG = "current_lng";
     public static final String PREF_USER_NAME = "user_name";
     public static final String PREF_USER_GOOGLE_ID = "user_google_id";
+    // #71207: how the user signed in: "microsoft" (MicrosoftSignIn.LOGIN_METHOD), "google", "password" or "" (never a token, oid or e-mail)
+    public static final String PREF_LOGIN_METHOD = "login_method";
     public static final String PREF_IS_SYNCING = "is_syncing";
 
     public static final String PREF_SELECTED_CUSTOMER_ID = "selected_customer_id";

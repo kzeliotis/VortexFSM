@@ -1511,4 +1511,39 @@
     <string name="workorder_gr">Αναθεσης</string>
     <string name="workorder_ar">Work Order</string>
 
+    <!-- #71207: Microsoft sign-in (the texts of the WCF, VortexMicrosoftSignIn.MicrosoftSignInMessages) -->
+    <string name="sign_in_with_microsoft">Sign in with Microsoft</string>
+    <string name="sign_in_with_microsoft_gr">Σύνδεση με Microsoft</string>
+    <string name="sign_in_with_microsoft_ar">تسجيل الدخول باستخدام Microsoft</string>
+    <string name="ms_not_available">Microsoft sign-in is not available for this company.</string>
+    <string name="ms_not_available_gr">Η σύνδεση με Microsoft δεν είναι διαθέσιμη για αυτή την εταιρεία.</string>
+    <string name="ms_not_available_ar">تسجيل الدخول باستخدام Microsoft غير متاح لهذه الشركة.</string>
+    <string name="ms_invalid_token">Microsoft sign-in could not be verified. Please try again.</string>
+    <string name="ms_invalid_token_gr">Η σύνδεση με Microsoft δεν επαληθεύτηκε. Δοκιμάστε ξανά.</string>
+    <string name="ms_invalid_token_ar">تعذر التحقق من تسجيل الدخول باستخدام Microsoft. يرجى المحاولة مرة أخرى.</string>
+    <string name="ms_expired">The Microsoft sign-in has expired. Please try again.</string>
+    <string name="ms_expired_gr">Η σύνδεση με Microsoft έληξε. Δοκιμάστε ξανά.</string>
+    <string name="ms_expired_ar">انتهت صلاحية تسجيل الدخول باستخدام Microsoft. يرجى المحاولة مرة أخرى.</string>
+    <string name="ms_unreachable">Microsoft could not be reached. Please try again later.</string>
+    <string name="ms_unreachable_gr">Δεν ήταν δυνατή η επικοινωνία με τη Microsoft. Δοκιμάστε ξανά αργότερα.</string>
+    <string name="ms_unreachable_ar">تعذر الاتصال بـ Microsoft. يرجى المحاولة لاحقًا.</string>
+    <string name="ms_no_user">No user found for this Microsoft account.</string>
+    <string name="ms_no_user_gr">Δεν βρέθηκε χρήστης για αυτόν τον λογαριασμό Microsoft.</string>
+    <string name="ms_no_user_ar">لم يتم العثور على مستخدم لحساب Microsoft هذا.</string>
+    <string name="ms_not_microsoft_user">This user does not sign in with Microsoft.</string>
+    <string name="ms_not_microsoft_user_gr">Ο χρήστης αυτός δεν συνδέεται με Microsoft.</string>
+    <string name="ms_not_microsoft_user_ar">هذا المستخدم لا يسجل الدخول باستخدام Microsoft.</string>
+    <string name="ms_ambiguous">More than one user matches this Microsoft account.</string>
+    <string name="ms_ambiguous_gr">Περισσότεροι από ένας χρήστες αντιστοιχούν σε αυτόν τον λογαριασμό Microsoft.</string>
+    <string name="ms_ambiguous_ar">يوجد أكثر من مستخدم مطابق لحساب Microsoft هذا.</string>
+    <string name="ms_bind_failed">The Microsoft account could not be linked to the user. Please contact your administrator.</string>
+    <string name="ms_bind_failed_gr">Ο λογαριασμός Microsoft δεν συνδέθηκε με τον χρήστη. Επικοινωνήστε με τον διαχειριστή σας.</string>
+    <string name="ms_bind_failed_ar">تعذر ربط حساب Microsoft بالمستخدم. يرجى التواصل مع المسؤول.</string>
+    <string name="ms_locked_out">The user is locked out.</string>
+    <string name="ms_locked_out_gr">Ο χρήστης είναι κλειδωμένος.</string>
+    <string name="ms_locked_out_ar">المستخدم مقفل.</string>
+    <string name="ms_failed">Microsoft sign-in failed.</string>
+    <string name="ms_failed_gr">Η σύνδεση με Microsoft απέτυχε.</string>
+    <string name="ms_failed_ar">فشل تسجيل الدخول باستخدام Microsoft.</string>
+
 </resources>
