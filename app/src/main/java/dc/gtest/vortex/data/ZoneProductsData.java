@@ -11,8 +11,8 @@ import dc.gtest.vortex.models.MeasurableAttributeModel;
 import dc.gtest.vortex.models.ZoneProductModel;
 import dc.gtest.vortex.support.MyJsonParser;
 import dc.gtest.vortex.support.MyPrefs;
+import dc.gtest.vortex.support.ZoneKeys;
 
-import static dc.gtest.vortex.support.MyGlobals.SELECTED_ASSIGNMENT;
 import static dc.gtest.vortex.support.MyGlobals.ZONE_PRODUCTS_LIST;
 import static dc.gtest.vortex.support.MyGlobals.ZONE_PRODUCTS_LIST_FILTERED;
 import static dc.gtest.vortex.support.MyPrefs.PREF_PROJECT_ID;
@@ -25,7 +25,7 @@ public class ZoneProductsData {
         ZONE_PRODUCTS_LIST.clear();
         ZONE_PRODUCTS_LIST_FILTERED.clear();
 
-        String AssignmentId = assignmentId.isEmpty() ? SELECTED_ASSIGNMENT.getAssignmentId() : assignmentId;
+        String AssignmentId = assignmentId.isEmpty() ? ZoneKeys.currentAssignmentId() : assignmentId; // order #71546: + PREF_ASSIGNMENT_ID
         String ProjectId = projectId.isEmpty() ? MyPrefs.getString(PREF_PROJECT_ID, "") : projectId;
         String prefKey = ProjectId + "_" + zoneId + "_" + AssignmentId;
 
@@ -34,7 +34,9 @@ public class ZoneProductsData {
         }
 
         if (!zoneProducts.isEmpty()) {
-            MyPrefs.setStringWithFileName(PREF_FILE_ZONE_PRODUCTS_DATA_FOR_SHOW, prefKey, zoneProducts);
+            if (!AssignmentId.isEmpty()) { // order #71546: never a zone key without an assignment id
+                MyPrefs.setStringWithFileName(PREF_FILE_ZONE_PRODUCTS_DATA_FOR_SHOW, prefKey, zoneProducts);
+            }
             try {
                 JSONArray jArrayDataFromApi = new JSONArray(zoneProducts);
 

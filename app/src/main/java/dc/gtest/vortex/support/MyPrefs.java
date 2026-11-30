@@ -299,6 +299,19 @@ public class MyPrefs {
         MyApplication.getContext().getSharedPreferences(fileName, MODE_PRIVATE).edit().putBoolean(key, value).apply();
     }
 
+    /**
+     * Order #71546 / #71547: synchronous write (commit) for the checkout queue, so it is on disk before anything else
+     * runs. The other set* methods stay apply().
+     */
+    public static boolean setStringWithFileNameNow(String fileName, String key, String value) {
+        return MyApplication.getContext().getSharedPreferences(fileName, MODE_PRIVATE).edit().putString(key, value).commit();
+    }
+
+    /** Order #71546 / #71547: synchronous write (commit), see setStringWithFileNameNow. */
+    public static boolean setBooleanWithFileNameNow(String fileName, String key, boolean value) {
+        return MyApplication.getContext().getSharedPreferences(fileName, MODE_PRIVATE).edit().putBoolean(key, value).commit();
+    }
+
     public static boolean getBooleanWithFileName(String fileName, String key, boolean defaultValue) {
         return MyApplication.getContext().getSharedPreferences(fileName, MODE_PRIVATE).getBoolean(key, defaultValue);
     }

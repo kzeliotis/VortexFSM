@@ -20,6 +20,8 @@ import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import dc.gtest.vortex.application.MyApplication;
+
 import static dc.gtest.vortex.support.MyGlobals.globalExternalFileDir;
 
 public class MyLogs {
@@ -109,7 +111,7 @@ public class MyLogs {
         }
 
         try {
-            File directory = new File(globalExternalFileDir + "/LOGS/" + LOG_TAG.replace("myLogs: ", ""));
+            File directory = new File(logsBaseDir() + "/LOGS/" + LOG_TAG.replace("myLogs: ", ""));
             MyUtils.checkMakeDir(directory);
             File logFile = new File(directory, timeStamp + ".txt");
 
@@ -127,6 +129,20 @@ public class MyLogs {
     }
 
 
+    /**
+     * Order #71546: the app's external files dir; falls back to the application context when globalExternalFileDir
+     * was not set yet, so logs never go to "/LOGS/...".
+     */
+    private static String logsBaseDir() {
+        if (globalExternalFileDir != null && !globalExternalFileDir.isEmpty()) return globalExternalFileDir;
+        try {
+            Context ctx = MyApplication.getContext();
+            File dir = ctx != null ? ctx.getExternalFilesDir(null) : null;
+            if (dir != null) return dir.toString();
+        } catch (Exception ignored) { }
+        return globalExternalFileDir == null ? "" : globalExternalFileDir;
+    }
+
     public static void appendFile_FullLog(String LOG_TAG, String LogText, String filename) {
 
         String timeStamp = new SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.ENGLISH).format(new Date());
@@ -134,7 +150,7 @@ public class MyLogs {
         LogText = timeStamp + " - " + LogText + "\n";
 
         try {
-            File directory = new File(globalExternalFileDir + "/LOGS/" + LOG_TAG.replace("myLogs: ", ""));
+            File directory = new File(logsBaseDir() + "/LOGS/" + LOG_TAG.replace("myLogs: ", ""));
             MyUtils.checkMakeDir(directory);
             File logFile = new File(directory, filename + ".txt");
 
@@ -164,7 +180,7 @@ public class MyLogs {
 
         // Sources to include
         File sharedPrefsDir = new File("/data/data/dc.gtest.vortex/shared_prefs");
-        File logsDir        = new File(globalExternalFileDir + "/LOGS");
+        File logsDir        = new File(logsBaseDir() + "/LOGS");
 
         // Collect device info
         String diagnosticsText = DiagnosticsInfo.collect(context);
