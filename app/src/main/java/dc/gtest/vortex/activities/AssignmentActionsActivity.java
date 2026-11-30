@@ -109,7 +109,9 @@ import dc.gtest.vortex.support.MyDialogs;
 import dc.gtest.vortex.support.MyImages;
 import dc.gtest.vortex.support.MyLocalization;
 import dc.gtest.vortex.support.MyLogs;
+import dc.gtest.vortex.support.MyJsonParser;
 import dc.gtest.vortex.support.MyPrefs;
+import dc.gtest.vortex.support.ZoneKeys;
 import dc.gtest.vortex.support.MySliderMenu;
 import dc.gtest.vortex.support.MySynchronize;
 import dc.gtest.vortex.support.MyUtils;
@@ -1368,7 +1370,13 @@ public class AssignmentActionsActivity extends BaseDrawerActivity implements Vie
                         }
 
                         String zones_that_need_measurement = "";
-                        for (ZoneModel zm : ZONES_LIST){
+                        // order #71546: the zones of THIS assignment from the prefs, not the static ZONES_LIST (empty after
+                        // process death, or another assignment's zones); no prefs data -> the old list, as before
+                        List<ZoneModel> zonesToCheck = loadZonesForCheck(assignmentId);
+                        if (zonesToCheck == null) {
+                            zonesToCheck = new ArrayList<>(ZONES_LIST);
+                        }
+                        for (ZoneModel zm : zonesToCheck){
                             String zone_id = zm.getZoneId();
                             String zone_desc = zm.getZoneName();
                             String pref_key = SELECTED_ASSIGNMENT.getProjectId() + "_" + zone_id + "_" + assignmentId;
@@ -1514,6 +1522,45 @@ public class AssignmentActionsActivity extends BaseDrawerActivity implements Vie
                     checkInCheckOutModel.setUserId(MyPrefs.getString(PREF_USERID, ""));
                     checkInCheckOutModel.setDetChildren(DET_CHILDREN_LIST);
 
+                    // steps inside the checkout request (UpdateAssignment), not as a separate InsertMandatorySteps
+                    boolean sendStepsWithCheckOut = MyPrefs.getBoolean(PREF_SEND_STEPS_WITH_CHECKOUT, false) && MANDATORY_TASKS_LIST.size() > 0;
+
+                    if (sendStepsWithCheckOut) {
+                        String stepsBody = "";
+                        try {
+                            stepsBody = MandatoryTasksData.buildRequestBody(assignmentId, "", sendreport, MANDATORY_TASKS_LIST, true);
+                            new JSONObject(stepsBody);
+                        } catch (JSONException e) {
+                            // invalid JSON: the steps go separately after the checkout (the old path), not lost inside it
+                            MyLogs.appendFile_FullLog(LOG_TAG, "AssignmentId " + assignmentId + ": steps JSON invalid, sent separately after the checkout. " + e.getMessage() + "\n" + stepsBody, "MandatoryTasksQueue");
+                            sendStepsWithCheckOut = false;
+                        }
+                        if (sendStepsWithCheckOut) {
+                            checkInCheckOutModel.setMandatoryTasks(stepsBody);
+                        }
+                    }
+
+                    // order #71546 / #71547: the checkout queue is written synchronously (commit) with the complete model,
+                    // BEFORE updateStatusData() (rewrites the large user.xml) and the screen changes, so a crash or kill
+                    // after this point can no longer lose the checkout
+                    boolean queued = true;
+                    if (!sendStepsWithCheckOut) {
+                        try {
+                            queued &= MyPrefs.setStringWithFileNameNow(PREF_FILE_MANDATORY_TASKS_FOR_SYNC, assignmentId, MandatoryTaskModel.toJSONArray(MANDATORY_TASKS_LIST, false).toString());
+                        } catch (JSONException e) {
+                            MyLogs.appendFile_FullLog(LOG_TAG, "AssignmentId " + assignmentId + ": steps not queued, JSON failed. " + e.getMessage(), "MandatoryTasksQueue");
+                        }
+                    }
+                    queued &= MyPrefs.setStringWithFileNameNow(PREF_FILE_CHECK_OUT_DATA_TO_SYNC, assignmentId, checkInCheckOutModel.toString());
+                    queued &= MyPrefs.setBooleanWithFileNameNow(PREF_FILE_IS_CHECKED_OUT, assignmentId, true);
+
+                    if(MANDATORY_TASKS_LIST.size() > 0 && !sendStepsWithCheckOut){
+                        queued &= MyPrefs.setStringWithFileNameNow(PREF_FILE_SEND_REPORT_VALUE_FOR_SYNC, assignmentId, sendreport);
+                    }
+                    if (!queued) {
+                        MyLogs.appendFile_FullLog(LOG_TAG, "AssignmentId " + assignmentId + ": a checkout queue commit() returned false.", "CheckOutQueue");
+                    }
+
 //                        Log.e(LOG_TAG, "------- checkInCheckOutModel.toString(): \n" + checkInCheckOutModel.toString());
 
                     btnCheckOut.setEnabled(false);
@@ -1539,100 +1586,90 @@ public class AssignmentActionsActivity extends BaseDrawerActivity implements Vie
                     // refresh recycler view to enable fields
                     mandatoryTasksRvAdapter.notifyDataSetChanged();
 
-                    updateStatusData();
-
-                    // steps inside the checkout request (UpdateAssignment), not as a separate InsertMandatorySteps
-                    boolean sendStepsWithCheckOut = MyPrefs.getBoolean(PREF_SEND_STEPS_WITH_CHECKOUT, false) && MANDATORY_TASKS_LIST.size() > 0;
-
-                    if (sendStepsWithCheckOut) {
-                        String stepsBody = "";
-                        try {
-                            stepsBody = MandatoryTasksData.buildRequestBody(assignmentId, "", sendreport, MANDATORY_TASKS_LIST, true);
-                            new JSONObject(stepsBody);
-                        } catch (JSONException e) {
-                            // invalid JSON: the steps go separately after the checkout (the old path), not lost inside it
-                            MyLogs.appendFile_FullLog(LOG_TAG, "AssignmentId " + assignmentId + ": steps JSON invalid, sent separately after the checkout. " + e.getMessage() + "\n" + stepsBody, "MandatoryTasksQueue");
-                            sendStepsWithCheckOut = false;
-                        }
-                        if (sendStepsWithCheckOut) {
-                            checkInCheckOutModel.setMandatoryTasks(stepsBody);
-                        }
-                    }
-                    if (!sendStepsWithCheckOut) {
-                        try {
-                            MyPrefs.setStringWithFileName(PREF_FILE_MANDATORY_TASKS_FOR_SYNC, assignmentId, MandatoryTaskModel.toJSONArray(MANDATORY_TASKS_LIST, false).toString());
-                        } catch (JSONException e) {
-                            MyLogs.appendFile_FullLog(LOG_TAG, "AssignmentId " + assignmentId + ": steps not queued, JSON failed. " + e.getMessage(), "MandatoryTasksQueue");
-                        }
-                    }
-                    MyPrefs.setStringWithFileName(PREF_FILE_CHECK_OUT_DATA_TO_SYNC, assignmentId, checkInCheckOutModel.toString());
-                    MyPrefs.setBooleanWithFileName(PREF_FILE_IS_CHECKED_OUT, assignmentId, true);
-
-                    if(MANDATORY_TASKS_LIST.size() > 0 && !sendStepsWithCheckOut){
-                        MyPrefs.setStringWithFileName(PREF_FILE_SEND_REPORT_VALUE_FOR_SYNC, assignmentId, sendreport);
-                    }
+                    runCheckOutStep("updateStatusData", this::updateStatusData);
 
 
                     if (MyUtils.isNetworkAvailable()) {
 
-                        if (MyPrefs.getBoolean(PREF_ONLY_WIFI, false)) {
-                            ConnectivityManager connManager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
-                            NetworkInfo mWifi;
+                        // order #71546: every step after the checkout queue runs on its own; an exception is logged (LOGS +
+                        // Crashlytics) and the next steps still run, so nothing here can crash the app any more
+                        runCheckOutStep("synchronizeSavedImagesAttachments", () -> {
+                            if (MyPrefs.getBoolean(PREF_ONLY_WIFI, false)) {
+                                ConnectivityManager connManager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+                                NetworkInfo mWifi;
 
-                            if (connManager != null) {
-                                mWifi = connManager.getNetworkInfo(ConnectivityManager.TYPE_WIFI);
+                                if (connManager != null) {
+                                    mWifi = connManager.getNetworkInfo(ConnectivityManager.TYPE_WIFI);
 
-                                if (mWifi.isConnected()) {
-                                    MySynchronize.synchronizeSavedImages(AssignmentActionsActivity.this);
-                                    MySynchronize.synchronizeSavedAttachments(AssignmentActionsActivity.this);
+                                    if (mWifi.isConnected()) {
+                                        MySynchronize.synchronizeSavedImages(AssignmentActionsActivity.this);
+                                        MySynchronize.synchronizeSavedAttachments(AssignmentActionsActivity.this);
+                                    }
                                 }
+                            } else {
+                                MySynchronize.synchronizeSavedImages(AssignmentActionsActivity.this);
+                                MySynchronize.synchronizeSavedAttachments(AssignmentActionsActivity.this);
                             }
-                        } else {
-                            MySynchronize.synchronizeSavedImages(AssignmentActionsActivity.this);
-                            MySynchronize.synchronizeSavedAttachments(AssignmentActionsActivity.this);
-                        }
+                        });
 
-                        SendCheckOut sendCheckOut = new SendCheckOut(AssignmentActionsActivity.this, assignmentId, CONST_SHOW_PROGRESS_AND_TOAST, false);
+                        runCheckOutStep("SendCheckOut", () -> {
+                            SendCheckOut sendCheckOut = new SendCheckOut(AssignmentActionsActivity.this, assignmentId, CONST_SHOW_PROGRESS_AND_TOAST, false);
 
-                        if (!sendCheckOut.isCheckingOut()) {
-                            sendCheckOut.execute();
-                        }
+                            if (!sendCheckOut.isCheckingOut()) {
+                                sendCheckOut.execute();
+                            }
+                        });
 
-                        boolean sendOnCheckOut = MyPrefs.getBoolean(PREF_SEND_INSTALLED_PRODUCTS_ON_CHECKOUT, false);
-                        if(sendOnCheckOut){
-                            SendNewProduct sendNewProduct = new SendNewProduct(this, "", CONST_SHOW_PROGRESS_AND_TOAST, assignmentId);
-                            sendNewProduct.execute();
-                        }
+                        runCheckOutStep("SendNewProduct", () -> {
+                            boolean sendOnCheckOut = MyPrefs.getBoolean(PREF_SEND_INSTALLED_PRODUCTS_ON_CHECKOUT, false);
+                            if(sendOnCheckOut){
+                                SendNewProduct sendNewProduct = new SendNewProduct(this, "", CONST_SHOW_PROGRESS_AND_TOAST, assignmentId);
+                                sendNewProduct.execute();
+                            }
+                        });
 
+                        final boolean stepsInsideCheckOut = sendStepsWithCheckOut;
+                        runCheckOutStep("SendMandatoryTasks", () -> {
+                            if (!stepsInsideCheckOut) {
+                                SendMandatoryTasks sendMandatoryTasks = new SendMandatoryTasks(AssignmentActionsActivity.this);
+                                sendMandatoryTasks.execute(assignmentId, "");
+                            }
+                        });
 
-                        if (!sendStepsWithCheckOut) {
-                            SendMandatoryTasks sendMandatoryTasks = new SendMandatoryTasks(AssignmentActionsActivity.this);
-                            sendMandatoryTasks.execute(assignmentId, "");
-                        }
-
-
-                        boolean sendZoneMeasurements = MyPrefs.getBoolean(PREF_SEND_ZONE_MEASUREMENTS_ON_CHECK_OUT,  false);
-                        FirebaseCrashlytics.getInstance().log("SEND_ZONE_MEASUREMENTS_FOR_CHECKOUT_SYNC" + " -UserId: " + MyPrefs.getString(PREF_USERID, "") + " -Url: " + MyPrefs.getString(PREF_BASE_HOST_URL, ""));
-                        Map<String, ?> Zone_Measurements = this.getSharedPreferences(PREF_FILE_ZONE_MEASUREMENTS_FOR_CHECKOUT_SYNC, MODE_PRIVATE).getAll();
-                        for (Map.Entry<String, ?> entry : Zone_Measurements.entrySet()) {
-                            String prefKey = entry.getKey();
-                            if (prefKey.split("_")[2].equals(assignmentId)) {
-                                if (sendZoneMeasurements) {
-                                    SendProductMeasurements sendProductMeasurements = new SendProductMeasurements(AssignmentActionsActivity.this, prefKey, CONST_DO_NOT_FINISH_ACTIVITY, assignmentId);
-                                    sendProductMeasurements.execute();
-                                } else {
+                        runCheckOutStep("ZoneMeasurementsForCheckOut", () -> {
+                            boolean sendZoneMeasurements = MyPrefs.getBoolean(PREF_SEND_ZONE_MEASUREMENTS_ON_CHECK_OUT,  false);
+                            FirebaseCrashlytics.getInstance().log("SEND_ZONE_MEASUREMENTS_FOR_CHECKOUT_SYNC" + " -UserId: " + MyPrefs.getString(PREF_USERID, "") + " -Url: " + MyPrefs.getString(PREF_BASE_HOST_URL, ""));
+                            Map<String, ?> Zone_Measurements = this.getSharedPreferences(PREF_FILE_ZONE_MEASUREMENTS_FOR_CHECKOUT_SYNC, MODE_PRIVATE).getAll();
+                            for (Map.Entry<String, ?> entry : Zone_Measurements.entrySet()) {
+                                String prefKey = entry.getKey();
+                                // order #71546: "<p>_<z>_" (no assignment id, written after process death) made split("_")[2]
+                                // throw on every checkout; such a key is removed and logged, never sent
+                                String keyAssignmentId = ZoneKeys.assignmentIdOf(prefKey);
+                                if (keyAssignmentId.isEmpty()) {
                                     MyPrefs.removeStringWithFileName(PREF_FILE_ZONE_MEASUREMENTS_FOR_CHECKOUT_SYNC, prefKey);
+                                    MyLogs.appendFile_FullLog(LOG_TAG, "Malformed zone key (no assignment id) removed from the checkout zone queue.", "ZoneKeys");
+                                    continue;
+                                }
+                                if (keyAssignmentId.equals(assignmentId)) {
+                                    if (sendZoneMeasurements) {
+                                        SendProductMeasurements sendProductMeasurements = new SendProductMeasurements(AssignmentActionsActivity.this, prefKey, CONST_DO_NOT_FINISH_ACTIVITY, assignmentId);
+                                        sendProductMeasurements.execute();
+                                    } else {
+                                        MyPrefs.removeStringWithFileName(PREF_FILE_ZONE_MEASUREMENTS_FOR_CHECKOUT_SYNC, prefKey);
+                                    }
                                 }
                             }
-                        }
 
-                        MyPrefs.removeStringWithFileName(PREF_FILE_ZONES_WITH_MEASUREMENTS, assignmentId);
+                            MyPrefs.removeStringWithFileName(PREF_FILE_ZONES_WITH_MEASUREMENTS, assignmentId);
+                        });
 
-                        FirebaseCrashlytics.getInstance().log("SEND_ZONES_WITH_NO_MEASUREMENTS_FOR_SYNC" + " -UserId: " + MyPrefs.getString(PREF_USERID, "") + " -Url: " + MyPrefs.getString(PREF_BASE_HOST_URL, ""));
-                        if (MyPrefs.getStringWithFileName(PREF_FILE_ZONES_WITH_NO_MEASUREMENTS_FOR_SYNC, assignmentId, "").length() > 0) {
-                            SendZonesWithNoMeasurement sendZonesWithNoMeasurement = new SendZonesWithNoMeasurement(AssignmentActionsActivity.this, assignmentId);
-                            sendZonesWithNoMeasurement.execute();
-                        }
+                        runCheckOutStep("SendZonesWithNoMeasurement", () -> {
+                            FirebaseCrashlytics.getInstance().log("SEND_ZONES_WITH_NO_MEASUREMENTS_FOR_SYNC" + " -UserId: " + MyPrefs.getString(PREF_USERID, "") + " -Url: " + MyPrefs.getString(PREF_BASE_HOST_URL, ""));
+                            if (MyPrefs.getStringWithFileName(PREF_FILE_ZONES_WITH_NO_MEASUREMENTS_FOR_SYNC, assignmentId, "").length() > 0) {
+                                SendZonesWithNoMeasurement sendZonesWithNoMeasurement = new SendZonesWithNoMeasurement(AssignmentActionsActivity.this, assignmentId);
+                                sendZonesWithNoMeasurement.execute();
+                            }
+                        });
 
 
                     } else {
@@ -2147,6 +2184,49 @@ public class AssignmentActionsActivity extends BaseDrawerActivity implements Vie
         }
 
         return "-1";
+    }
+
+    /**
+     * Order #71546: one step of the checkout after the queue was written. An exception is logged (LOGS + Crashlytics)
+     * and swallowed, so the following steps still run and the app does not crash; the queue sends it later.
+     */
+    private void runCheckOutStep(String stepName, Runnable step) {
+        try {
+            step.run();
+        } catch (Exception e) {
+            MyLogs.appendFile_FullLog(LOG_TAG, "AssignmentId " + assignmentId + ": checkout step " + stepName + " failed: " + e.getClass().getSimpleName(), "CheckOutSteps");
+            try {
+                FirebaseCrashlytics.getInstance().log("CheckOutStep " + stepName);
+                FirebaseCrashlytics.getInstance().recordException(e);
+            } catch (Exception ignored) { }
+        }
+    }
+
+    /**
+     * Order #71546: the zones of this assignment for the mandatory-zones check, read from PREF_FILE_ZONES_DATA_FOR_SHOW
+     * (no network, ZONES_LIST untouched). null when the prefs have no zone data for it, so the caller keeps the old list.
+     */
+    private List<ZoneModel> loadZonesForCheck(String forAssignmentId) {
+        if (forAssignmentId == null || forAssignmentId.isEmpty()) return null;
+        String zones = MyPrefs.getStringWithFileName(PREF_FILE_ZONES_DATA_FOR_SHOW, forAssignmentId, "");
+        if (zones.isEmpty()) return null;
+        try {
+            JSONArray jArray = new JSONArray(zones);
+            List<ZoneModel> list = new ArrayList<>();
+            for (int i = 0; i < jArray.length(); i++) {
+                JSONObject oneObject = jArray.getJSONObject(i);
+                String zoneId = MyJsonParser.getStringValue(oneObject, "ZoneId", "");
+                if (zoneId.isEmpty() || zoneId.equals("-1")) continue;
+                ZoneModel zm = new ZoneModel();
+                zm.setZoneId(zoneId);
+                zm.setZoneName(MyJsonParser.getStringValue(oneObject, "ProjectZoneDescription", ""));
+                list.add(zm);
+            }
+            return list;
+        } catch (Exception e) {
+            MyLogs.appendFile_FullLog(LOG_TAG, "AssignmentId " + forAssignmentId + ": zones for the mandatory check not readable, old list used. " + e.getClass().getSimpleName(), "ZoneKeys");
+            return null;
+        }
     }
 
     private void updateStatusData() {

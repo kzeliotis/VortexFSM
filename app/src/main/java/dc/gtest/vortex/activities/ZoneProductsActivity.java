@@ -51,7 +51,9 @@ import dc.gtest.vortex.support.MyCanEdit;
 import dc.gtest.vortex.support.MyDialogs;
 import dc.gtest.vortex.support.MyImages;
 import dc.gtest.vortex.support.MyLocalization;
+import dc.gtest.vortex.support.MyLogs;
 import dc.gtest.vortex.support.MyPrefs;
+import dc.gtest.vortex.support.ZoneKeys;
 import dc.gtest.vortex.support.MySliderMenu;
 import dc.gtest.vortex.support.MyUtils;
 import dc.gtest.vortex.support.TakeUploadPhoto;
@@ -70,7 +72,6 @@ import static dc.gtest.vortex.support.MyGlobals.REQUEST_CAMERA_FOR_MEASUREMENT_P
 import static dc.gtest.vortex.support.MyGlobals.REQUEST_EXTERNAL_STORAGE_FOR_ASSIGNMENT_PHOTO;
 import static dc.gtest.vortex.support.MyGlobals.REQUEST_EXTERNAL_STORAGE_FOR_MANDATORY_PHOTO;
 import static dc.gtest.vortex.support.MyGlobals.REQUEST_EXTERNAL_STORAGE_FOR_MEASUREMENT_PHOTO;
-import static dc.gtest.vortex.support.MyGlobals.SELECTED_ASSIGNMENT;
 import static dc.gtest.vortex.support.MyGlobals.ValueSelected;
 import static dc.gtest.vortex.support.MyGlobals.ZONES_WITH_MEASUREMENTS_MAP;
 import static dc.gtest.vortex.support.MyGlobals.ZONE_MEASUREMENTS_MAP;
@@ -109,6 +110,7 @@ public class ZoneProductsActivity extends BaseDrawerActivity{
     private Button btnSendZoneProduct;
     private String zoneId;
     private String prefKey;
+    private String currentAssignmentId = "";
     private SearchView searchView;
     private MenuItem mSearchMenu;
 
@@ -125,7 +127,15 @@ public class ZoneProductsActivity extends BaseDrawerActivity{
 
         String zoneName = getIntent().getStringExtra("zoneName");
         zoneId = getIntent().getStringExtra("zoneId");
-        String AssignmentId = SELECTED_ASSIGNMENT.getAssignmentId();
+        // order #71546: SELECTED_ASSIGNMENT is empty after process death (camera, background); fall back to the durable
+        // PREF_ASSIGNMENT_ID, and never write a zone key without an assignment id ("<p>_<z>_" crashed the checkout)
+        String AssignmentId = ZoneKeys.currentAssignmentId();
+        currentAssignmentId = AssignmentId;
+        if (AssignmentId.isEmpty()) {
+            MyLogs.appendFile_FullLog("myLogs: ZoneProductsActivity", "No assignment id (in memory or prefs): zone screen closed, nothing written.", "ZoneKeys");
+            finish();
+            return;
+        }
         prefKey = MyPrefs.getString(PREF_PROJECT_ID, "") + "_" + zoneId + "_" + AssignmentId;
 
         if (zoneName != null) {
@@ -162,7 +172,7 @@ public class ZoneProductsActivity extends BaseDrawerActivity{
 
             MyUtils.hideKeypad(ZoneProductsActivity.this, v);
 
-            if (MyCanEdit.canEdit(SELECTED_ASSIGNMENT.getAssignmentId()) || resendZoneMeasurements) {
+            if (MyCanEdit.canEdit(AssignmentId) || resendZoneMeasurements) {
 
                 List<String> zoneIds = new ArrayList<>();
                 if (ZONES_WITH_MEASUREMENTS_MAP.containsKey(AssignmentId)) {
@@ -367,7 +377,7 @@ public class ZoneProductsActivity extends BaseDrawerActivity{
                         if (selectedProjectProductMeasurableAttributeId > 0) {
                             Uri selectedImage = data.getData();
                             File pickedFile = new File(getRealPathFromURI(selectedImage));
-                            String assignmentId = SELECTED_ASSIGNMENT.getAssignmentId();
+                            String assignmentId = currentAssignmentId;
                             File newFileLocation = new File(this.getExternalFilesDir(null) + File.separator + assignmentId + CONST_ASSIGNMENT_PHOTOS_FOLDER);
                             File movedPhoto = new File(newFileLocation, pickedFile.getName());
                             movedPhoto = CopyFile(selectedImage, movedPhoto);
@@ -471,7 +481,7 @@ public class ZoneProductsActivity extends BaseDrawerActivity{
         if (drawer != null && drawer.isDrawerOpen(GravityCompat.START)) {
             drawer.closeDrawer(GravityCompat.START);
         } else {
-            boolean isCheckedOut = MyPrefs.getBooleanWithFileName(PREF_FILE_IS_CHECKED_OUT, SELECTED_ASSIGNMENT.getAssignmentId(), false);
+            boolean isCheckedOut = MyPrefs.getBooleanWithFileName(PREF_FILE_IS_CHECKED_OUT, currentAssignmentId, false);
             if (!isCheckedOut) {
                 new AlertDialog.Builder(this)
                         .setMessage(localized_ask_send_zone_measurements)
@@ -513,14 +523,15 @@ public class ZoneProductsActivity extends BaseDrawerActivity{
 
 
     public static void takeMeasurementPhotoWithCamera(Context ctx) {
-        String photoFolderName = SELECTED_ASSIGNMENT.getAssignmentId() + CONST_ASSIGNMENT_PHOTOS_FOLDER;
+        String photoFolderName = ZoneKeys.currentAssignmentId() + CONST_ASSIGNMENT_PHOTOS_FOLDER;
         new TakeUploadPhoto(ctx).dispatchTakePictureIntent(OTHER_APP_RESULT_TAKE_MEASUREMENT_PHOTO, photoFolderName);
     }
 
     public void insertPhotoToDatasource(boolean fromGallery){
 
         ProductMeasurementModel productMeasurementModel = new ProductMeasurementModel();
-        String assignmentId = SELECTED_ASSIGNMENT.getAssignmentId();
+        String assignmentId = currentAssignmentId;
+        if (assignmentId.isEmpty() || prefKey == null) { return; } // order #71546: no zone key without an assignment id
 
         for (ZoneProductModel pmm : ZONE_PRODUCTS_LIST_FILTERED) {
             List<MeasurableAttributeModel> measurements = pmm.getMeasurableAttributeModel();

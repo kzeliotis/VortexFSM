@@ -12,8 +12,8 @@ import dc.gtest.vortex.api.PriorityTask;
 import dc.gtest.vortex.models.ZoneModel;
 import dc.gtest.vortex.support.MyJsonParser;
 import dc.gtest.vortex.support.MyPrefs;
+import dc.gtest.vortex.support.ZoneKeys;
 
-import static dc.gtest.vortex.support.MyGlobals.SELECTED_ASSIGNMENT;
 import static dc.gtest.vortex.support.MyGlobals.ZONES_LIST;
 import static dc.gtest.vortex.support.MyGlobals.ZONES_LIST_FILTERED;
 import static dc.gtest.vortex.support.MyPrefs.PREF_DATA_ZONES_LIST;
@@ -30,7 +30,7 @@ public class ZonesData {
 
         ZONES_LIST.clear();
         ZONES_LIST_FILTERED.clear();
-        String AssignmentId = assignmentId.isEmpty() ? SELECTED_ASSIGNMENT.getAssignmentId() : assignmentId;
+        String AssignmentId = assignmentId.isEmpty() ? ZoneKeys.currentAssignmentId() : assignmentId; // order #71546: + PREF_ASSIGNMENT_ID
 
         String zones = MyPrefs.getString(PREF_DATA_ZONES_LIST, "");
 
