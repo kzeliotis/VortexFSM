@@ -14,8 +14,8 @@ android {
         applicationId "dc.gtest.vortex"
         minSdkVersion 26
         targetSdkVersion 34
-        versionCode 60806
-        versionName "6.08.06"
+        versionCode 60807
+        versionName "6.08.07"
     }
 
     signingConfigs {
