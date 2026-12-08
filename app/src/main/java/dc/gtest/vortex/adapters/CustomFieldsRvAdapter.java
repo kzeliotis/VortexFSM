@@ -1,5 +1,6 @@
 package dc.gtest.vortex.adapters;
 
+import dc.gtest.vortex.support.CustomFieldDates;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.content.Context;
@@ -189,15 +190,20 @@ public class CustomFieldsRvAdapter extends RecyclerView.Adapter<CustomFieldsRvAd
                 //globalMandatoryTaskPosition = holder.getAdapterPosition();
                 String DateTimeString = holder.mItem.getCustomFieldValue();
 
-                if(DateTimeString.length() > 0) {
-                    String DateString = DateTimeString.split(" ")[0];
-                    String TimeString = DateTimeString.split(" ")[1];
-
-                    mDay = Integer.parseInt(DateString.split("/")[0]);
-                    mMonth = Integer.parseInt(DateString.split("/")[1]);
-                    mYear = Integer.parseInt(DateString.split("/")[2]);
-                    mHour  = Integer.parseInt(TimeString.split(":")[0]);
-                    mMinute = Integer.parseInt(TimeString.split(":")[1]);
+                // order #71576: a value with or without a time, never a crash; not a date -> the pickers open on today / now
+                int[] parsedDate = CustomFieldDates.parse(DateTimeString);
+                if (parsedDate != null) {
+                    mDay = parsedDate[0];
+                    mMonth = parsedDate[1];
+                    mYear = parsedDate[2];
+                    mHour = parsedDate[3];
+                    mMinute = parsedDate[4];
+                } else {
+                    mDay = 0;
+                    mMonth = 0;
+                    mYear = 0;
+                    mHour = 0;
+                    mMinute = 0;
                 }
 
                 mHolder = holder;
